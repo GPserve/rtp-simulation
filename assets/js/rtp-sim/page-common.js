@@ -6,6 +6,7 @@
   "use strict";
 
   var SIMULATION_COUNT = 100000;
+  var MAX_BET_AMOUNT = 1000000;
   var CONVERGENCE_COUNT_TIERS = [100, 500, 1000, 5000, 10000, 50000, 100000];
 
   var el = function (id) {
@@ -255,6 +256,7 @@
 
   window.RtpSimPage = {
     SIMULATION_COUNT: SIMULATION_COUNT,
+    MAX_BET_AMOUNT: MAX_BET_AMOUNT,
     CONVERGENCE_COUNT_TIERS: CONVERGENCE_COUNT_TIERS,
     el: el,
     parseField: parseField,

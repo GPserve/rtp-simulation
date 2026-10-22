@@ -5216,6 +5216,36 @@ const generateDragontigerResult = (serverSeed, clientSeed, nonce) => {
   return cards;
 };
 
+/** Deal five cards to each hand from one deck without replacement. */
+const generateNiuNiuResult = (serverSeed, clientSeed, nonce) => {
+  let cursor = 0;
+  let byteBuffer = [];
+  let byteIdx = 0;
+  const nextByte = () => {
+    if (byteIdx >= byteBuffer.length) {
+      const hex = hmacSha256Hex(serverSeed, `${clientSeed}:${nonce}:${cursor}`);
+      byteBuffer = [];
+      for (let i = 0; i < hex.length; i += 2) {
+        byteBuffer.push(parseInt(hex.slice(i, i + 2), 16));
+      }
+      byteIdx = 0;
+      cursor += 1;
+    }
+    return byteBuffer[byteIdx++];
+  };
+
+  const pool = buildCardPool();
+  const cards = [];
+  for (let card = 0; card < 10; card += 1) {
+    let f = 0.0;
+    for (let i = 0; i < 4; i += 1) {
+      f += nextByte() / Math.pow(256, i + 1);
+    }
+    cards.push(pool.splice(Math.floor(f * pool.length), 1)[0]);
+  }
+  return cards;
+};
+
 /**
  * 停軸結果使用 HMAC-SHA256 byte 流。
  *
@@ -5367,7 +5397,7 @@ const generateSlotResultWithReveal = (
   return { stops, revealIndex: Math.floor(nextFloat() * revealSymbolCount) };
 };
 
-return { createNums: createNums, generateDiceResult: generateDiceResult, generateFlipResult: generateFlipResult, generateMinesResult: generateMinesResult, generateLimboResult: generateLimboResult, KENO_POOL: KENO_POOL, generateKenoResult: generateKenoResult, generateChickenResult: generateChickenResult, generatePlinkoResult: generatePlinkoResult, generateBlackjackResult: generateBlackjackResult, createBlackjackCardStream: createBlackjackCardStream, generateWheelResult: generateWheelResult, generateBaccaratResult: generateBaccaratResult, generateDragontigerResult: generateDragontigerResult, generateSlotResult: generateSlotResult, generateFrogCrossResult: generateFrogCrossResult, generateSlotResultWithReveal: generateSlotResultWithReveal };
+return { createNums: createNums, generateDiceResult: generateDiceResult, generateFlipResult: generateFlipResult, generateMinesResult: generateMinesResult, generateLimboResult: generateLimboResult, KENO_POOL: KENO_POOL, generateKenoResult: generateKenoResult, generateChickenResult: generateChickenResult, generatePlinkoResult: generatePlinkoResult, generateBlackjackResult: generateBlackjackResult, createBlackjackCardStream: createBlackjackCardStream, generateWheelResult: generateWheelResult, generateBaccaratResult: generateBaccaratResult, generateDragontigerResult: generateDragontigerResult, generateNiuNiuResult: generateNiuNiuResult, generateSlotResult: generateSlotResult, generateFrogCrossResult: generateFrogCrossResult, generateSlotResultWithReveal: generateSlotResultWithReveal };
 });
 
 __define("paytables/dice.js", function () {
@@ -6239,6 +6269,71 @@ const settleDragontiger = ({
 };
 
 return { P_DRAGON_WIN: P_DRAGON_WIN, P_TIGER_WIN: P_TIGER_WIN, P_TIE: P_TIE, BASE_RTP: BASE_RTP, TIE_HALF_RETURN_RATIO: TIE_HALF_RETURN_RATIO, BET_TYPES: BET_TYPES, DRAGON_TIGER_NATIVE_RTP: DRAGON_TIGER_NATIVE_RTP, dragontigerExpectedRtp: dragontigerExpectedRtp, resolveDragonTigerHand: resolveDragonTigerHand, settleDragontiger: settleDragontiger };
+});
+
+__define("paytables/niu-niu.js", function () {
+const { decodeCardRank, decodeCardSuit } = __require("card.js");
+const { decimalFromNumber, decimalFromRtp, decimalMultiply, decimalDivideToCents } = __require("decimal-utils.js");
+
+const niuNiuPoint = (card) => Math.min(decodeCardRank(card), 10);
+
+const findNiuGrouping = (cards) => {
+  const points = cards.map(niuNiuPoint);
+  const total = points.reduce((sum, point) => sum + point, 0);
+  for (let a = 0; a < 3; a += 1) {
+    for (let b = a + 1; b < 4; b += 1) {
+      for (let c = b + 1; c < 5; c += 1) {
+        if ((points[a] + points[b] + points[c]) % 10 === 0) {
+          return { level: total % 10 || 10, usedCards: [cards[a], cards[b], cards[c]] };
+        }
+      }
+    }
+  }
+  return { level: 0, usedCards: null };
+};
+
+const topCard = (cards) => cards.reduce((best, card) => {
+  const rank = decodeCardRank(card);
+  const bestRank = decodeCardRank(best);
+  return rank > bestRank || (rank === bestRank && decodeCardSuit(card) < decodeCardSuit(best))
+    ? card : best;
+});
+
+const compareHands = (playerCards, bankerCards) => {
+  const playerLevel = findNiuGrouping(playerCards).level;
+  const bankerLevel = findNiuGrouping(bankerCards).level;
+  if (playerLevel !== bankerLevel) {
+    return { winner: playerLevel > bankerLevel ? "player" : "banker", basis: "niu_level" };
+  }
+  const playerTop = topCard(playerCards);
+  const bankerTop = topCard(bankerCards);
+  const playerRank = decodeCardRank(playerTop);
+  const bankerRank = decodeCardRank(bankerTop);
+  if (playerRank !== bankerRank) {
+    return { winner: playerRank > bankerRank ? "player" : "banker", basis: "top_card" };
+  }
+  return {
+    winner: decodeCardSuit(playerTop) < decodeCardSuit(bankerTop) ? "player" : "banker",
+    basis: "suit",
+  };
+};
+
+const FIFTY = decimalFromNumber(50);
+
+/** Gross winning payout, rounded once to cents using half-even. */
+const niuNiuSettlementCents = (stake, rtp) =>
+  decimalDivideToCents(
+    decimalMultiply(decimalFromNumber(stake), decimalFromRtp(rtp)),
+    FIFTY,
+  );
+
+const niuNiuSettlementWin = (stake, rtp) =>
+  Number(niuNiuSettlementCents(stake, rtp)) / 100;
+
+const niuNiuExpectedRtp = (stake, rtp) =>
+  50 * niuNiuSettlementWin(stake, rtp) / stake;
+
+return { niuNiuPoint: niuNiuPoint, findNiuGrouping: findNiuGrouping, compareHands: compareHands, niuNiuSettlementCents: niuNiuSettlementCents, niuNiuSettlementWin: niuNiuSettlementWin, niuNiuExpectedRtp: niuNiuExpectedRtp };
 });
 
 __define("paytables/blackjack-engine.js", function () {
@@ -8097,6 +8192,35 @@ const simulateOneUnit = (
 return { CLASSIFICATION: CLASSIFICATION, DEFAULT_PARAMS: DEFAULT_PARAMS, simulateOneUnit: simulateOneUnit };
 });
 
+__define("games/niu-niu.js", function () {
+/** One wager on the player hand. */
+const { generateNiuNiuResult } = __require("seed.js");
+const { findNiuGrouping, compareHands, niuNiuSettlementCents } = __require("paytables/niu-niu.js");
+const { round2 } = __require("decimal-utils.js");
+
+const CLASSIFICATION = "A";
+const DEFAULT_PARAMS = {};
+
+const resolveRound = (serverSeed, clientSeed, nonce, { betAmount, rtp }) => {
+  const cards = generateNiuNiuResult(serverSeed, clientSeed, nonce);
+  const playerCards = cards.slice(0, 5);
+  const bankerCards = cards.slice(5);
+  const playerLevel = findNiuGrouping(playerCards).level;
+  const bankerLevel = findNiuGrouping(bankerCards).level;
+  const { winner, basis } = compareHands(playerCards, bankerCards);
+  const winCents = winner === "player" ? niuNiuSettlementCents(betAmount, rtp) : 0n;
+  return { cards, playerLevel, bankerLevel, winner, basis, winCents };
+};
+
+const simulateOneUnit = (serverSeed, clientSeed, nonce, { betAmount, rtp }) => {
+  const round = resolveRound(serverSeed, clientSeed, nonce, { betAmount, rtp });
+  const win = Number(round.winCents) / 100;
+  return { invested: betAmount, win, profit: round2(win - betAmount) };
+};
+
+return { CLASSIFICATION: CLASSIFICATION, DEFAULT_PARAMS: DEFAULT_PARAMS, resolveRound: resolveRound, simulateOneUnit: simulateOneUnit };
+});
+
 __define("games/blackjack.js", function () {
 /**
  * BLACKJACK 單筆模擬（C 類，決策品質依賴，不提供策略參數）。
@@ -8715,6 +8839,7 @@ const plinko = __require("games/plinko.js");
 const wheel = __require("games/wheel.js");
 const baccarat = __require("games/baccarat.js");
 const dragonTiger = __require("games/dragon-tiger.js");
+const niuNiu = __require("games/niu-niu.js");
 const flip = __require("games/flip.js");
 const blackjack = __require("games/blackjack.js");
 const slot = __require("games/slot.js");
@@ -8797,6 +8922,11 @@ const GAME_REGISTRY = {
     classification: "A",
     simulateOneUnit: dragonTiger.simulateOneUnit,
     defaultParams: dragonTiger.DEFAULT_PARAMS,
+  },
+  NIU_NIU: {
+    classification: "A",
+    simulateOneUnit: niuNiu.simulateOneUnit,
+    defaultParams: niuNiu.DEFAULT_PARAMS,
   },
   FLIP: {
     classification: "B",
@@ -8885,6 +9015,7 @@ const RTP_FLOOR_SOURCE = {
   WHEEL: "generic",
   BACCARAT: "generic",
   DRAGON_TIGER: "generic",
+  NIU_NIU: "generic",
   AI_DRAGON_TIGER: "generic (alias DRAGON_TIGER)",
   AI_BACCARAT: "generic (alias BACCARAT)",
   AI_BLACKJACK: "dedicated (alias BLACKJACK)",
