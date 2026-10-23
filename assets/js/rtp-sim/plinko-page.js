@@ -11,7 +11,7 @@
   var riskSelect = el("risk");
 
   var validate = function () {
-    var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true });
+    var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true, integer: true, max: P.MAX_BET_AMOUNT });
     var rtp = P.validateRtpField(rtpInput, el("rtp-setting-error"), "PLINKO");
     var rows = P.fieldNumber(rowsInput, el("rows-error"), { min: 8, max: 16, integer: true });
     if (bet === null || rtp === null || rows === null) return null;

@@ -20,7 +20,7 @@
   var passError = el("cells-pass-error");
 
   var validate = function () {
-    var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true });
+    var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true, integer: true, max: P.MAX_BET_AMOUNT });
     var rtp = P.validateRtpField(rtpInput, el("rtp-setting-error"), GAME_CODE);
     var maxPass = TOTAL_CELLS - DIFFICULTY_BONES[difficultySelect.value];
     passError.textContent =

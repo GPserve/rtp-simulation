@@ -14,7 +14,7 @@
   var openError = el("cells-open-error");
 
   var validate = function () {
-    var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true });
+    var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true, integer: true, max: P.MAX_BET_AMOUNT });
     var rtp = P.validateRtpField(rtpInput, el("rtp-setting-error"), "MINES");
     var mines = P.fieldNumber(mineInput, el("mine-count-error"), { min: 1, max: 24, integer: true });
 

@@ -20,10 +20,8 @@
   var validate = function () {
     var ok = true;
 
-    var bet = P.parseField(betInput);
-    var betOk = isFinite(bet) && bet > 0;
-    betInput.classList.toggle("is-invalid", !betOk);
-    betError.hidden = betOk;
+    var bet = P.fieldNumber(betInput, betError, { positive: true, integer: true, max: P.MAX_BET_AMOUNT });
+    var betOk = bet !== null;
     ok = ok && betOk;
 
     var rtp = P.parseField(rtpInput);

@@ -11,7 +11,7 @@
   var picksInput = el("picks-count");
 
   var validate = function () {
-    var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true });
+    var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true, integer: true, max: P.MAX_BET_AMOUNT });
     var rtp = P.validateRtpField(rtpInput, el("rtp-setting-error"), "KENO");
     var picks = P.fieldNumber(picksInput, el("picks-count-error"), { min: 1, max: 10, integer: true });
     if (bet === null || rtp === null || picks === null) return null;

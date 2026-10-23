@@ -16,7 +16,7 @@
   var passError = el("rows-pass-error");
 
   var validate = function () {
-    var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true });
+    var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true, integer: true, max: P.MAX_BET_AMOUNT });
     var rtp = P.validateRtpField(rtpInput, el("rtp-setting-error"), "FROG_CROSS");
     passError.textContent = "Rows passed must be an integer between 1 and " + ROWS + ".";
     var pass = P.fieldNumber(passInput, passError, { min: 1, max: ROWS, integer: true });

@@ -12,7 +12,7 @@
   var riskSelect = el("risk");
 
   var validate = function () {
-    var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true });
+    var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true, integer: true, max: P.MAX_BET_AMOUNT });
     var rtp = P.validateRtpField(rtpInput, el("rtp-setting-error"), "WHEEL");
     if (bet === null || rtp === null) return null;
     return { betAmount: bet, rtp: rtp };

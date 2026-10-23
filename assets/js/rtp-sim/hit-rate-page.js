@@ -14,7 +14,7 @@
   var hitRateInput = el("hit-rate");
 
   var validate = function () {
-    var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true });
+    var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true, integer: true, max: P.MAX_BET_AMOUNT });
     var rtp = P.validateRtpField(rtpInput, el("rtp-setting-error"), GAME_CODE);
     var hitRate = P.fieldNumber(hitRateInput, el("hit-rate-error"), { min: 0.01, max: 99.99 });
     if (bet === null || rtp === null || hitRate === null) return null;
