@@ -54,8 +54,45 @@
     },
   };
 
+  // ---------------------------------------------------------------------
+  // DRAGON_CRASH. Production crash point = limbo result for the round's
+  // chain hash (server seed) and public salt (client seed), nonce 0, house
+  // edge 100 − RTP, clamped to [1.00, 1000.00]. A player's auto cash-out
+  // target is in [1.01, 1000.00] and pays bet × target (round half even);
+  // manual cash-out at multiplier m pays the same as target m, so one
+  // target per bet models every play style.
+  // ---------------------------------------------------------------------
+  var DRAGON_CRASH_MAX_MULTIPLIER = 1000;
+  var DRAGON_CRASH_TARGET_MIN = 1.01;
+
+  var dragonCrashHitRateToTarget = function (hitRate, rtp) {
+    var raw = rtp / hitRate;
+    return round2(
+      Math.min(DRAGON_CRASH_MAX_MULTIPLIER, Math.max(DRAGON_CRASH_TARGET_MIN, raw))
+    );
+  };
+
+  var DRAGON_CRASH_PRODUCTION = {
+    classification: "A",
+    defaultParams: { hitRate: 50 },
+    simulateOneUnit: function (serverSeed, clientSeed, nonce, params) {
+      var houseEdge = Number((100 - params.rtp).toFixed(2));
+      var crashPoint = Math.min(
+        DRAGON_CRASH_MAX_MULTIPLIER,
+        seed.generateLimboResult(serverSeed, clientSeed, nonce, houseEdge)
+      );
+      var payout = limboPaytable.computedWinAmount({
+        targetMultiplier: dragonCrashHitRateToTarget(params.hitRate, params.rtp),
+        crashPoint: crashPoint,
+        betAmount: params.betAmount,
+      });
+      return { invested: params.betAmount, win: payout.win };
+    },
+  };
+
   var GAME_REGISTRY = Object.assign({}, RtpEngine.GAME_REGISTRY, {
     LIMBO: LIMBO_CURRENT_PRODUCTION,
+    DRAGON_CRASH: DRAGON_CRASH_PRODUCTION,
   });
 
   // ---------------------------------------------------------------------

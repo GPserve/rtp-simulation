@@ -1,6 +1,6 @@
-// Shared page glue for the two hit-rate games (DICE / LIMBO): a single
+// Shared page glue for the hit-rate games (DICE / LIMBO / DRAGON_CRASH): a single
 // "Average Player Hit Rate" parameter maps onto the game's target
-// (dice: roll-under point; limbo: target multiplier = rtp / hit rate).
+// (dice: roll-under point; limbo / dragon crash: target multiplier = rtp / hit rate).
 // The game code comes from window.RTP_GAME set inline by the page.
 (function () {
   "use strict";
@@ -16,7 +16,10 @@
   var validate = function () {
     var bet = P.fieldNumber(betInput, el("bet-amount-error"), { positive: true, integer: true, max: P.MAX_BET_AMOUNT });
     var rtp = P.validateRtpField(rtpInput, el("rtp-setting-error"), GAME_CODE);
-    var hitRate = P.fieldNumber(hitRateInput, el("hit-rate-error"), { min: 0.01, max: 99.99 });
+    // Dragon Crash caps the target at 1000×, so hit rates below 0.1% have no
+    // matching target.
+    var hitRateMin = GAME_CODE === "DRAGON_CRASH" ? 0.1 : 0.01;
+    var hitRate = P.fieldNumber(hitRateInput, el("hit-rate-error"), { min: hitRateMin, max: 99.99 });
     if (bet === null || rtp === null || hitRate === null) return null;
     return { betAmount: bet, rtp: rtp, hitRate: hitRate };
   };
